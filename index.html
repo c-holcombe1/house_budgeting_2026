@@ -96,8 +96,13 @@ td.empty-cell { text-align: center; padding: 1.75rem .5rem; font-weight: 400; co
 .chart-track { background: #e7e4f2; height: .5rem; border-radius: 1rem; overflow: hidden; }
 .chart-bar { height: 100%; background: #6753bd; }
 .chart-bar.actual { background: #a75536; }
-.contribution { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.contribution + p, #savings { margin-top: .75rem; }
+.person-budget { padding-block: .8rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.person-budget dl { margin: .35rem 0 0; }
+.person-budget dl div { display: grid; grid-template-columns: 1fr auto; gap: .5rem; padding-block: .18rem; font-size: .85rem; }
+.person-budget dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.person-budget .budget-result { font-weight: 700; }
+.budget-deficit { color: #9c341e; }
+#contributions > p, #savings { margin-top: .75rem; }
 #savings ul { padding-left: 1.2rem; overflow-wrap: anywhere; }
 #backup-panel { margin-top: 1rem; }
 #backup-panel p { margin-block: .65rem; }
@@ -190,7 +195,7 @@ td.empty-cell { text-align: center; padding: 1.75rem .5rem; font-weight: 400; co
 </section>
 </div>
 <aside class="sidebar" aria-label="Budget insights">
-<section class="panel"><h2>Shared contributions</h2><div id="contributions"></div></section>
+<section class="panel" aria-labelledby="individual-heading"><h2 id="individual-heading">Budget by person</h2><div id="contributions"></div></section>
 <section class="panel"><h2>Savings opportunities</h2><div id="savings"></div></section>
 </aside>
 </div>
@@ -341,6 +346,66 @@ function renderHistory() {
     else chart.append(element('p','Actuals pending','muted'));
   });
 }
+function individualBudgets(settings, entries, share) {
+  const costs = { shared: 0, first: 0, second: 0 };
+  for (const entry of entries) costs[entry.owner] += entry.actual ?? entry.planned;
+
+  const firstShared = Math.round(costs.shared * share);
+  const people = [
+    { name: settings.first, income: settings.income1, shared: firstShared, personal: costs.first },
+    { name: settings.second, income: settings.income2, shared: costs.shared - firstShared, personal: costs.second }
+  ].map(person => {
+    const expenses = person.shared + person.personal;
+    return { ...person, expenses, remaining: person.income - expenses };
+  });
+
+  const householdRemaining = people[0].remaining + people[1].remaining;
+  const available = people.map(person => Math.max(0, person.remaining));
+  const availableTotal = available[0] + available[1];
+  // Reserve enough household cash to cover any shortfall before allocating savings.
+  const funded = Math.min(settings.goal, Math.max(0, householdRemaining));
+  const firstSavings = availableTotal ? Math.round(funded * (available[0] / availableTotal)) : 0;
+  people[0].saving = firstSavings;
+  people[1].saving = funded - firstSavings;
+  return { people, funded };
+}
+function renderIndividualBudgets(settings, entries, share) {
+  const { people, funded } = individualBudgets(settings, entries, share);
+  const percent = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 1 });
+  const cards = people.map(person => {
+    const card = element('section', '', 'person-budget');
+    const breakdown = document.createElement('dl');
+    const rows = [
+      ['Take-home pay', money(person.income)],
+      ['Share of joint costs', money(person.shared)],
+      ['Personal costs', money(person.personal)],
+      ['Total outgoings', money(person.expenses)],
+      ['Left before savings', money(person.remaining), true, person.remaining < 0],
+      ['Suggested savings', money(person.saving) + (funded ? ' (' + percent.format(person.saving / funded) + ')' : ''), true],
+      ['Left after savings', money(person.remaining - person.saving), true, person.remaining < person.saving]
+    ];
+    for (const [label, value, highlighted, deficit] of rows) {
+      const row = element('div', '', highlighted ? 'budget-result' : '');
+      row.append(element('dt', label), element('dd', value, deficit ? 'budget-deficit' : ''));
+      breakdown.append(row);
+    }
+    card.append(element('h3', person.name), breakdown);
+    return card;
+  });
+  const note = 'Costs use actuals where entered and planned amounts otherwise. Savings are split by the money each person has left after costs.';
+  const panel = byId('contributions');
+  panel.replaceChildren(...cards, element('p', note, 'muted'));
+  if (settings.goal > funded) {
+    panel.append(element('p', money(funded) + ' can go towards the ' + money(settings.goal) +
+      ' goal. Shortfall: ' + money(settings.goal - funded) + '.', 'budget-deficit'));
+  }
+  if (people.some(person => person.remaining < 0)) {
+    panel.append(element('p', 'Cover the negative balance before setting money aside. The savings estimate allows for that shortfall.', 'muted'));
+  }
+  if (settings.split === 'income' && settings.income1 + settings.income2 === 0) {
+    panel.append(element('p', 'Using a 50/50 bills split until take-home pay is entered.', 'muted'));
+  }
+}
 function render() {
   const {settings, entries} = current();
   const income = settings.income1 + settings.income2;
@@ -364,16 +429,7 @@ function render() {
     if (note) card.append(element('small',note));
     return card;
   }));
-  const shared = entries.filter(entry => entry.owner === 'shared').reduce((total, entry) => total + (entry.actual ?? entry.planned),0);
-  const firstShare = Math.round(shared * share);
-  const shares = [[settings.first, firstShare], [settings.second, shared - firstShare]];
-  byId('contributions').replaceChildren(...shares.map(([name,value]) => {
-    const row = element('div','','contribution');
-    row.append(element('span',name),element('strong',money(value)));
-    return row;
-  }), element('p',settings.split === 'income' && income === 0
-    ? 'Using a 50/50 split until take-home pay is entered.'
-    : 'Based on recorded and planned shared costs.','muted'));
+  renderIndividualBudgets(settings, entries, share);
   const tbody = byId('outgoings');
   tbody.replaceChildren();
   const names = {shared:'Shared',first:settings.first,second:settings.second};
