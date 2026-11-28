@@ -5,47 +5,160 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Household Budget</title>
 <style>
+:root {
+  color-scheme: light;
+  --ink: #222139;
+  --muted: #5f6074;
+  --accent: #5141a6;
+  --line: #dfdfeb;
+  --paper: #fff;
+  --canvas: #f6f6fb;
+  --lavender: #eeeafd;
+  --focus: #5846bc;
+  font: 16px/1.5 "Inter", system-ui, sans-serif;
+}
 * { box-sizing: border-box; }
-body { margin: 0; background: #f4f2eb; color: #20342c; font: 16px/1.5 system-ui, sans-serif; }
-main { width: min(1120px, 94%); margin: 2rem auto 4rem; }
-header, .toolbar, .actions { display: flex; justify-content: space-between; gap: .75rem; align-items: center; flex-wrap: wrap; }
-h1, h2 { font-family: Georgia, serif; font-weight: normal; margin: 0 0 .45rem; }
-h1 { font-size: clamp(2.5rem, 6vw, 4rem); letter-spacing: -.05em; }
-h2 { font-size: 1.65rem; }
-p { margin: .3rem 0 .85rem; }
-.panel, .metric { background: #fffdf8; border: 1px solid #dcded2; border-radius: 14px; padding: 1.2rem; margin-top: 1rem; }
-.metrics, .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .75rem; }
-.metric { background: #163d32; color: #fffdf8; }
-.metric strong { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
-label { display: block; }
-input, select, button { font: inherit; padding: .5rem .65rem; border: 1px solid #a8b1a5; border-radius: 7px; color: inherit; background: white; }
-label input, label select { display: block; width: 100%; margin-top: .2rem; }
-button { cursor: pointer; }
-button.primary { color: white; background: #245946; border-color: #245946; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #b76b2c; outline-offset: 2px; }
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; text-align: left; }
-td, th { padding: .55rem .5rem; border-bottom: 1px solid #dcded2; vertical-align: middle; }
-td button { margin: .15rem; }
+body { margin: 0; color: var(--ink); background: var(--canvas); }
+main, .nav-inner { width: min(1200px, calc(100% - 3rem)); margin-inline: auto; }
+main { padding-block: 2rem 4rem; }
+a { color: inherit; }
+.topbar { background: var(--paper); border-bottom: 1px solid var(--line); }
+.nav-inner, .page-header, .toolbar, .actions, .month-control, .chart-label {
+  display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+}
+.nav-inner { justify-content: space-between; min-height: 4rem; padding-block: .5rem; }
+.brand { display: inline-flex; align-items: center; gap: .65rem; font-weight: 750; }
+.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .65rem; background: var(--accent); color: white; }
+.brand-mark svg { width: 1.15rem; height: 1.15rem; }
+.nav-links { display: flex; gap: .2rem; flex-wrap: wrap; }
+.nav-links a { padding: .5rem .75rem; text-decoration: none; border-radius: .5rem; font-size: .875rem; font-weight: 600; color: var(--muted); }
+.nav-links a:hover { background: var(--lavender); color: var(--accent); }
+.page-header, .toolbar, .chart-label { justify-content: space-between; }
+.page-header { margin-bottom: 1.5rem; align-items: end; }
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -.055em; line-height: 1.15; }
+h2 { font-size: 1.2rem; letter-spacing: -.025em; }
+h3 { font-size: .95rem; }
+h4 { margin-top: 1rem; font-size: .875rem; }
+p + p { margin-top: .6rem; }
+.page-header p { margin-top: .45rem; }
+.muted, small { color: var(--muted); }
+.month-control { gap: .35rem; flex-wrap: nowrap; }
+.month-picker > label { margin-bottom: .3rem; }
+.metrics, .fields, .workspace, .chart-grid { display: grid; gap: 1rem; }
+.metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 1rem; }
+.metric, .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 1rem; }
+.metric { display: flex; flex-direction: column; gap: .3rem; padding: 1.05rem 1.15rem; min-width: 0; }
+.metric span { font-size: .875rem; font-weight: 650; color: var(--muted); }
+.metric strong { font-size: clamp(1.2rem, 2.4vw, 1.8rem); line-height: 1.25; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.metric small { font-size: .78rem; }
+.metric.forecast { background: #302651; color: white; border-color: #302651; }
+.metric.forecast span, .metric.forecast small { color: #e1d9fa; }
+.metric.forecast.negative strong { color: #ffccb8; }
+.panel { padding: 1.15rem; min-width: 0; }
+.panel + .panel { margin-top: 1rem; }
+.workspace { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); margin-top: 1rem; align-items: start; }
+.workspace > * { min-width: 0; }
+.fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
+.chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1rem; }
+.chart-grid > div { padding: .9rem; background: #f8f8fd; border-radius: .75rem; min-width: 0; }
+.chart-grid p { margin-top: .45rem; font-size: .85rem; }
+summary { cursor: pointer; font-weight: 700; }
+summary + * { margin-top: 1rem; }
+.form-actions { margin-top: 1rem; }
+.editor { padding: 1rem; background: #f8f7ff; border: 1px solid var(--line); border-radius: .75rem; margin-top: 1rem; }
+.editor h3, .setup-form .fields { margin-bottom: .85rem; }
+label { display: block; font-size: .85rem; font-weight: 650; }
+input, select, button {
+  font: inherit; color: inherit; background: var(--paper); border: 1px solid #b9b9cc;
+  border-radius: .55rem; min-height: 2.65rem; padding: .45rem .65rem;
+}
+input, select { max-width: 100%; min-width: 0; }
+label input, label select { display: block; width: 100%; margin-top: .3rem; font-size: .95rem; }
+button { cursor: pointer; font-size: .875rem; font-weight: 650; }
+button:hover:not(:disabled) { background: var(--lavender); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+button.primary:hover { background: #40318a; }
+button.icon { width: 2.65rem; font-size: 1.25rem; padding: 0; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.scroll { overflow-x: auto; margin-top: .8rem; }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; }
+td, th { padding: .7rem .45rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+th { color: var(--muted); font-size: .78rem; font-weight: 700; }
+td:first-child { font-weight: 650; }
+td button { margin: .1rem; min-height: 2.25rem; padding: .3rem .45rem; }
+td.empty-cell { text-align: center; padding: 1.75rem .5rem; font-weight: 400; color: var(--muted); }
+.money, .metric strong { font-variant-numeric: tabular-nums; }
 .money { white-space: nowrap; }
-.chart-row { margin: .65rem 0; }
-.chart-label { display: flex; justify-content: space-between; gap: 1rem; }
-.chart-track { background: #e9ede5; height: .65rem; border-radius: 5px; overflow: hidden; }
-.chart-bar { height: 100%; background: #346650; }
-.chart-bar.actual { background: #b16c3c; }
-small, .muted { color: #4b6056; }
-output { display: block; }
-[hidden] { display: none; }
+.chart-row { margin-block: .5rem; }
+.chart-label { font-size: .82rem; gap: .3rem .65rem; }
+.chart-track { background: #e7e4f2; height: .5rem; border-radius: 1rem; overflow: hidden; }
+.chart-bar { height: 100%; background: #6753bd; }
+.chart-bar.actual { background: #a75536; }
+.contribution { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.contribution + p, #savings { margin-top: .75rem; }
+#savings ul { padding-left: 1.2rem; overflow-wrap: anywhere; }
+#backup-panel { margin-top: 1rem; }
+#backup-panel p { margin-block: .65rem; }
+#status:not(:empty) {
+  display: block; position: fixed; z-index: 2; bottom: 1rem; right: 1rem; max-width: min(26rem, calc(100% - 2rem));
+  background: #302651; color: white; padding: .75rem 1rem; border-radius: .65rem; box-shadow: 0 4px 18px #22194333;
+  pointer-events: none;
+}
+[hidden] { display: none !important; }
+@media (max-width: 960px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .sidebar .panel + .panel { margin-top: 0; }
+}
+@media (max-width: 600px) {
+  main, .nav-inner { width: calc(100% - 1.5rem); }
+  main { padding-top: 1.25rem; }
+  .nav-inner { gap: .25rem; }
+  .nav-links a { padding-inline: .5rem; }
+  .page-header { gap: 1rem; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .metric, .panel { padding: .8rem; }
+  .chart-grid, .sidebar { grid-template-columns: minmax(0, 1fr); }
+  tbody tr:not(:last-child) { border-bottom: 1px solid var(--line); }
+  table, tbody { display: block; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .7rem 0; }
+  td { display: block; border: 0; padding: .25rem .35rem; }
+  td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font: 650 .72rem/1.5 system-ui, sans-serif; }
+  td:first-child, td:last-child { grid-column: 1 / -1; }
+  td:first-child { font-size: 1rem; }
+  td:last-child { display: flex; gap: .35rem; }
+  td button { min-height: 2.65rem; }
+  td.empty-cell { display: block; }
+}
 </style>
 </head>
 <body>
+<div class="topbar">
+  <div class="nav-inner">
+    <span class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 16h6"/></svg></span>Household Budget</span>
+    <nav class="nav-links" aria-label="Budget sections"><a href="#outgoings-panel">Outgoings</a><a href="#charts-heading">Trends</a><a href="#backup-panel">Backup</a></nav>
+  </div>
+</div>
 <main>
-<header><div><h1>Household Budget</h1><p>Plan shared costs, track what you paid and see what you could save.</p></div>
-<label>Budget month<input id="month" type="month" required></label></header>
-<output id="status" role="status"></output>
-<section class="panel" aria-labelledby="setup">
-<div class="toolbar"><h2 id="setup">Monthly setup</h2><button id="copy">Copy previous month’s plan</button></div>
-<form id="settings">
+<header class="page-header">
+  <div><h1>Monthly budget</h1><p class="muted">Plan shared costs, track spending and see what’s left.</p></div>
+  <div class="month-picker">
+    <label for="month">Budget month</label>
+    <div class="month-control">
+      <button class="icon" type="button" id="previous-month" aria-label="Previous month">‹</button>
+      <input id="month" type="month" min="0001-01" max="9999-12" required>
+      <button class="icon" type="button" id="next-month" aria-label="Next month">›</button>
+    </div>
+  </div>
+</header>
+<div id="status" role="status" aria-live="polite"></div>
+<section class="metrics" id="metrics" aria-label="Monthly overview"></section>
+<details class="panel" id="setup-panel">
+<summary id="setup">Monthly setup</summary>
+<form id="settings" class="setup-form">
 <div class="fields">
 <label>Person 1 name<input name="first" maxlength="60" required></label>
 <label>Person 2 name<input name="second" maxlength="60" required></label>
@@ -54,29 +167,36 @@ output { display: block; }
 <label>Shared cost split<select name="split"><option value="equal">50/50</option><option value="income">By take-home pay</option><option value="custom">Custom percentage</option></select></label>
 <label id="custom" hidden>Person 1 share (%)<input name="percent" type="number" min="0" max="100" step=".01" required></label>
 <label>Monthly savings goal (£)<input name="goal" type="number" min="0" max="100000000" step=".01" required></label>
-</div><p><button class="primary">Save monthly setup</button></p>
-</form></section>
-<section class="metrics" id="metrics" aria-label="Monthly overview"></section>
-<section class="panel" aria-labelledby="charts-heading"><div class="toolbar">
-<h2 id="charts-heading">Spending dashboard</h2>
-<label>History range<select id="range"><option value="6">Last 6 months</option><option value="12">Last 12 months</option></select></label>
-</div><div class="fields"><div><h3>Selected month by category</h3><div id="category-chart"></div></div>
-<div><h3>Planned vs recorded spending</h3><div id="history-chart"></div></div></div></section>
-<section class="panel"><h2>Shared contributions</h2><div id="contributions"></div></section>
-<section class="panel"><h2 id="entry-heading">Add an outgoing</h2>
-<form id="entry"><div class="fields">
+</div><div class="actions form-actions"><button class="primary">Save monthly setup</button><button type="button" id="copy">Copy previous month’s plan</button></div>
+</form></details>
+<div class="workspace">
+<div>
+<section class="panel" id="outgoings-panel" aria-labelledby="outgoings-heading">
+<div class="toolbar"><h2 id="outgoings-heading">Outgoings</h2><button class="primary" type="button" id="new-outgoing" aria-controls="entry" aria-expanded="false">Add outgoing</button></div>
+<form id="entry" class="editor" aria-labelledby="entry-heading" hidden><h3 id="entry-heading">Add an outgoing</h3><div class="fields">
 <label>Item<input name="item" placeholder="e.g. Broadband" maxlength="100" required></label>
 <label>Category<select name="category"><option>Housing &amp; bills</option><option>Groceries</option><option>Transport</option><option>Subscriptions</option><option>Eating out &amp; leisure</option><option>Health &amp; insurance</option><option>Debt repayments</option><option>Other</option></select></label>
 <label>Who covers it?<select name="owner"><option value="shared">Shared</option><option value="first">Person 1</option><option value="second">Person 2</option></select></label>
 <label>Planned (£)<input name="planned" type="number" min="0" max="100000000" step=".01" required></label>
 <label>Actual (£)<input name="actual" type="number" min="0" max="100000000" step=".01" placeholder="Blank until known"></label>
 <label>Lower-cost target (£)<input name="target" type="number" min="0" max="100000000" step=".01" placeholder="Optional"></label>
-</div><p><button class="primary" id="save-item">Add outgoing</button> <button type="button" id="cancel" hidden>Cancel edit</button></p></form>
-<div class="scroll"><table><thead><tr><th>Item</th><th>Category</th><th>Cost allocation</th><th>Planned</th><th>Actual</th><th>Actions</th></tr></thead><tbody id="outgoings"></tbody></table></div>
+</div><div class="actions form-actions"><button class="primary" id="save-item">Add outgoing</button><button type="button" id="cancel">Cancel</button></div></form>
+<div class="scroll"><table role="table" aria-labelledby="outgoings-heading"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Item</th><th scope="col" role="columnheader">Category</th><th scope="col" role="columnheader">Covered by</th><th scope="col" role="columnheader">Planned</th><th scope="col" role="columnheader">Actual</th><th scope="col" role="columnheader">Actions</th></tr></thead><tbody role="rowgroup" id="outgoings"></tbody></table></div>
 </section>
-<section class="panel"><h2>Where you could save</h2><div id="savings"></div></section>
-<section class="panel"><h2>Budget backup</h2><p>This budget saves in this browser. Export a backup to keep a copy or transfer it to another device. Import replaces the budget on that device. Changes do not sync between devices.</p>
-<div class="actions"><button id="export">Export budget</button><button id="import">Import budget</button><input id="file" type="file" accept=".json,application/json" aria-label="Budget backup" hidden></div></section>
+<section class="panel" aria-labelledby="charts-heading">
+<div class="toolbar"><h2 id="charts-heading">Spending trends</h2><label>History range<select id="range"><option value="6">Last 6 months</option><option value="12">Last 12 months</option></select></label></div>
+<div class="chart-grid"><div><h3>This month by category</h3><div id="category-chart"></div></div>
+<div><h3>Planned vs recorded spending</h3><div id="history-chart"></div></div></div>
+</section>
+</div>
+<aside class="sidebar" aria-label="Budget insights">
+<section class="panel"><h2>Shared contributions</h2><div id="contributions"></div></section>
+<section class="panel"><h2>Savings opportunities</h2><div id="savings"></div></section>
+</aside>
+</div>
+<details class="panel" id="backup-panel"><summary>Budget backup</summary><div>
+<p class="muted">Your budget is stored in this browser. Export a JSON copy to back it up or move it to another device. Importing replaces all months saved here.</p>
+<div class="actions"><button id="export">Export budget</button><button id="import">Import budget</button><input id="file" type="file" accept=".json,application/json" aria-label="Budget backup" hidden></div></div></details>
 </main>
 <script>
 'use strict';
@@ -95,7 +215,12 @@ const now = new Date();
 month.value = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
 let data = {version:1,months:{}};
 let editing = null;
-const status = message => { byId('status').textContent = message; };
+let statusTimeout;
+function status(message, temporary = false) {
+  clearTimeout(statusTimeout);
+  byId('status').textContent = message;
+  if (temporary) statusTimeout = setTimeout(() => status(''), 4500);
+}
 const isMoney = value => Number.isSafeInteger(value) && value >= 0 && value <= 10000000000;
 const isText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const choices = select => Array.from(select.options, option => option.value);
@@ -140,23 +265,31 @@ function element(tag, content, className) {
   if (className) node.className = className;
   return node;
 }
-function switchEditor(index = null) {
+const newOutgoing = byId('new-outgoing');
+function switchEditor(index = null, show = index !== null, returnFocus = false) {
   editing = index;
   entryForm.reset();
+  entryForm.hidden = !show;
+  newOutgoing.setAttribute('aria-expanded', String(show));
+  if (!show && returnFocus) newOutgoing.focus();
   if (index !== null) {
     Object.entries(current().entries[index]).filter(([name]) => ['item','category','owner','planned','actual','target'].includes(name)).forEach(([name,value]) => {
       const field = entryForm.elements[name];
       field.value = typeof value === 'number' ? value / 100 : value ?? '';
     });
-    entryForm.elements.item.focus();
   }
+  if (show) entryForm.elements.item.focus();
   byId('entry-heading').textContent = index === null ? 'Add an outgoing' : 'Edit outgoing';
   byId('save-item').textContent = index === null ? 'Add outgoing' : 'Save outgoing';
-  byId('cancel').hidden = index === null;
+  byId('cancel').textContent = index === null ? 'Cancel' : 'Cancel edit';
+}
+function adjacentMonth(offset) {
+  const [year, number] = month.value.split('-').map(Number);
+  const position = year * 12 + number - 1 + offset;
+  return String(Math.floor(position / 12)).padStart(4,'0') + '-' + String(position % 12 + 1).padStart(2,'0');
 }
 function previousMonth() {
-  const [year, number] = month.value.split('-').map(Number);
-  return number === 1 ? String(year-1).padStart(4,'0') + '-12' : String(year).padStart(4,'0') + '-' + String(number-1).padStart(2,'0');
+  return adjacentMonth(-1);
 }
 function loadMonth() {
   const {settings} = current();
@@ -164,6 +297,8 @@ function loadMonth() {
     settingsForm.elements[name].value = ['income1','income2','goal'].includes(name) ? value / 100 : value;
   });
   byId('custom').hidden = settings.split !== 'custom';
+  byId('previous-month').disabled = month.value <= month.min;
+  byId('next-month').disabled = month.value >= month.max;
   switchEditor();
   render();
 }
@@ -215,19 +350,30 @@ function render() {
   const projected = entries.reduce((total,entry) => total + (entry.actual ?? entry.planned),0);
   const actual = entries.reduce((total,entry) => total + (entry.actual ?? 0),0);
   const unlogged = entries.filter(entry => entry.actual === null).length;
-  const metrics = [['Take-home pay',income],['Planned outgoings',planned],['Actual recorded',actual],
-    ['Forecast after savings goal',income-projected-settings.goal]];
-  byId('metrics').replaceChildren(...metrics.map(([title,value]) => {
+  const metrics = [
+    {title:'Take-home pay', value:income},
+    {title:'Planned outgoings', value:planned},
+    {title:'Actual recorded', value:actual, note:unlogged ? unlogged + (unlogged === 1 ? ' item pending' : ' items pending') : ''},
+    {title:'Forecast left over', value:income-projected-settings.goal, note:'After savings goal', featured:true}
+  ];
+  byId('metrics').replaceChildren(...metrics.map(({title,value,note,featured}) => {
     const card = element('div','','metric');
+    card.classList.toggle('forecast', Boolean(featured));
+    card.classList.toggle('negative', value < 0);
     card.append(element('span',title),element('strong',money(value)));
+    if (note) card.append(element('small',note));
     return card;
   }));
   const shared = entries.filter(entry => entry.owner === 'shared').reduce((total, entry) => total + (entry.actual ?? entry.planned),0);
   const firstShare = Math.round(shared * share);
-  byId('contributions').replaceChildren(
-    element('p',settings.first + ' ' + money(firstShare) + ' · ' + settings.second + ' ' + money(shared-firstShare)),
-    element('p','The forecast uses actuals where entered and planned costs for the remaining ' + unlogged + ' item(s).' +
-      (settings.split === 'income' && income === 0 ? ' The split defaults to 50/50 until take-home pay is entered.' : ''),'muted'));
+  const shares = [[settings.first, firstShare], [settings.second, shared - firstShare]];
+  byId('contributions').replaceChildren(...shares.map(([name,value]) => {
+    const row = element('div','','contribution');
+    row.append(element('span',name),element('strong',money(value)));
+    return row;
+  }), element('p',settings.split === 'income' && income === 0
+    ? 'Using a 50/50 split until take-home pay is entered.'
+    : 'Based on recorded and planned shared costs.','muted'));
   const tbody = byId('outgoings');
   tbody.replaceChildren();
   const names = {shared:'Shared',first:settings.first,second:settings.second};
@@ -235,18 +381,31 @@ function render() {
   const categoryTotals = new Map();
   entries.forEach((entry,index) => {
     const row = document.createElement('tr');
-    [entry.item,entry.category,names[entry.owner],money(entry.planned),
-      entry.actual === null ? 'Pending' : money(entry.actual)].forEach(value => row.append(element('td',value)));
+    row.setAttribute('role','row');
+    const columns = [
+      ['',entry.item], ['Category',entry.category], ['Covered by',names[entry.owner]],
+      ['Planned',money(entry.planned)], ['Actual',entry.actual === null ? 'Pending' : money(entry.actual)]
+    ];
+    columns.forEach(([label,value]) => {
+      const cell = element('td',value);
+      cell.setAttribute('role','cell');
+      if (label) cell.dataset.label = label;
+      row.append(cell);
+    });
     const actions = document.createElement('td');
+    actions.setAttribute('role','cell');
     const edit = element('button','Edit');
+    edit.setAttribute('aria-label','Edit ' + entry.item);
     edit.onclick = () => switchEditor(index);
     const remove = element('button','Remove');
+    remove.setAttribute('aria-label','Remove ' + entry.item);
     remove.onclick = () => {
       if (!confirm('Remove ' + entry.item + ' from this month?')) return;
       if (save({settings,entries:entries.filter((_, position) => position !== index)})) {
         switchEditor();
         render();
-        status('Outgoing removed.');
+        newOutgoing.focus();
+        status('Outgoing removed.', true);
       }
     };
     actions.append(edit,remove);
@@ -256,7 +415,9 @@ function render() {
   });
   if (!entries.length) {
     const row = document.createElement('tr');
-    const cell = element('td','No outgoings entered.');
+    row.setAttribute('role','row');
+    const cell = element('td','No outgoings this month. Add a bill or another cost to get started.','empty-cell');
+    cell.setAttribute('role','cell');
     cell.colSpan = 6;
     row.append(cell);
     tbody.append(row);
@@ -296,7 +457,7 @@ settingsForm.onsubmit = event => {
     goal:amount(fields.get('goal')),split:fields.get('split'),percent:Number(fields.get('percent'))
   };
   if (!setup.first || !setup.second) { status('Enter a name for each person.'); return; }
-  if (save({...current(),settings:setup})) { render(); status('Monthly setup saved.'); }
+  if (save({...current(),settings:setup})) { render(); status('Monthly setup saved.', true); }
 };
 entryForm.onsubmit = event => {
   event.preventDefault();
@@ -308,16 +469,34 @@ entryForm.onsubmit = event => {
   const entries = [...current().entries];
   if (editing === null) entries.push(entry);
   else entries[editing] = entry;
-  if (save({...current(),entries})) { switchEditor(); render(); status('Outgoing saved.'); }
+  if (save({...current(),entries})) {
+    switchEditor(null, false, true);
+    render();
+    status('Outgoing saved.', true);
+  }
 };
 byId('range').onchange = renderHistory;
-byId('cancel').onclick = () => switchEditor();
+newOutgoing.onclick = () => {
+  if (!entryForm.hidden && editing === null) {
+    entryForm.elements.item.focus();
+    return;
+  }
+  switchEditor(null, true);
+};
+byId('cancel').onclick = () => switchEditor(null, false, true);
+function moveMonth(offset) {
+  month.value = adjacentMonth(offset);
+  month.dispatchEvent(new Event('change'));
+}
+byId('previous-month').onclick = () => moveMonth(-1);
+byId('next-month').onclick = () => moveMonth(1);
+document.querySelector('a[href="#backup-panel"]').onclick = () => { byId('backup-panel').open = true; };
 byId('copy').onclick = () => {
   const previous = data.months[previousMonth()];
   if (previous && !data.months[month.value] && save({settings:{...previous.settings},
     entries:previous.entries.map(entry => ({...entry,actual:null}))})) {
     loadMonth();
-    status('Previous plan copied. Actual amounts are ready to enter.');
+    status('Previous plan copied. Actual amounts are ready to enter.', true);
   }
 };
 month.onchange = () => {
@@ -345,7 +524,7 @@ byId('file').onchange = async event => {
   if (!validate(parsed)) { status('This file is not a valid Household Budget backup.'); return; }
   if (confirm('Replace all months in this browser with the imported backup?') && persist(parsed)) {
     loadMonth();
-    status('Budget backup imported.');
+    status('Budget backup imported.', true);
   }
 };
 window.addEventListener('storage', event => {
@@ -355,7 +534,7 @@ window.addEventListener('storage', event => {
     if (!validate(updated)) return;
     data = updated;
     loadMonth();
-    status('Budget updated from another tab.');
+    status('Budget updated from another tab.', true);
   } catch { status('Could not load the update from another tab.'); }
 });
 month.dataset.last = month.value;
