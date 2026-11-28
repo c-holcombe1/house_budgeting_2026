@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Household Budget</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f2eb; color: #20342c; font: 16px/1.5 system-ui, sans-serif; }
+main { width: min(1120px, 94%); margin: 2rem auto 4rem; }
+header, .toolbar, .actions { display: flex; justify-content: space-between; gap: .75rem; align-items: center; flex-wrap: wrap; }
+h1, h2 { font-family: Georgia, serif; font-weight: normal; margin: 0 0 .45rem; }
+h1 { font-size: clamp(2.5rem, 6vw, 4rem); letter-spacing: -.05em; }
+h2 { font-size: 1.65rem; }
+p { margin: .3rem 0 .85rem; }
+.panel, .metric { background: #fffdf8; border: 1px solid #dcded2; border-radius: 14px; padding: 1.2rem; margin-top: 1rem; }
+.metrics, .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .75rem; }
+.metric { background: #163d32; color: #fffdf8; }
+.metric strong { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+label { display: block; }
+input, select, button { font: inherit; padding: .5rem .65rem; border: 1px solid #a8b1a5; border-radius: 7px; color: inherit; background: white; }
+label input, label select { display: block; width: 100%; margin-top: .2rem; }
+button { cursor: pointer; }
+button.primary { color: white; background: #245946; border-color: #245946; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #b76b2c; outline-offset: 2px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+td, th { padding: .55rem .5rem; border-bottom: 1px solid #dcded2; vertical-align: middle; }
+td button { margin: .15rem; }
+.money { white-space: nowrap; }
+.chart-row { margin: .65rem 0; }
+.chart-label { display: flex; justify-content: space-between; gap: 1rem; }
+.chart-track { background: #e9ede5; height: .65rem; border-radius: 5px; overflow: hidden; }
+.chart-bar { height: 100%; background: #346650; }
+.chart-bar.actual { background: #b16c3c; }
+small, .muted { color: #4b6056; }
+output { display: block; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Household Budget</h1><p>Plan shared costs, track what you paid and see what you could save.</p></div>
+<label>Budget month<input id="month" type="month" required></label></header>
+<output id="status" role="status"></output>
+<section class="panel" aria-labelledby="setup">
+<div class="toolbar"><h2 id="setup">Monthly setup</h2><button id="copy">Copy previous month’s plan</button></div>
+<form id="settings">
+<div class="fields">
+<label>Person 1 name<input name="first" maxlength="60" required></label>
+<label>Person 2 name<input name="second" maxlength="60" required></label>
+<label>Person 1 take-home (£)<input name="income1" type="number" min="0" max="100000000" step=".01" required></label>
+<label>Person 2 take-home (£)<input name="income2" type="number" min="0" max="100000000" step=".01" required></label>
+<label>Shared cost split<select name="split"><option value="equal">50/50</option><option value="income">By take-home pay</option><option value="custom">Custom percentage</option></select></label>
+<label id="custom" hidden>Person 1 share (%)<input name="percent" type="number" min="0" max="100" step=".01" required></label>
+<label>Monthly savings goal (£)<input name="goal" type="number" min="0" max="100000000" step=".01" required></label>
+</div><p><button class="primary">Save monthly setup</button></p>
+</form></section>
+<section class="metrics" id="metrics" aria-label="Monthly overview"></section>
+<section class="panel" aria-labelledby="charts-heading"><div class="toolbar">
+<h2 id="charts-heading">Spending dashboard</h2>
+<label>History range<select id="range"><option value="6">Last 6 months</option><option value="12">Last 12 months</option></select></label>
+</div><div class="fields"><div><h3>Selected month by category</h3><div id="category-chart"></div></div>
+<div><h3>Planned vs recorded spending</h3><div id="history-chart"></div></div></div></section>
+<section class="panel"><h2>Shared contributions</h2><div id="contributions"></div></section>
+<section class="panel"><h2 id="entry-heading">Add an outgoing</h2>
+<form id="entry"><div class="fields">
+<label>Item<input name="item" placeholder="e.g. Broadband" maxlength="100" required></label>
+<label>Category<select name="category"><option>Housing &amp; bills</option><option>Groceries</option><option>Transport</option><option>Subscriptions</option><option>Eating out &amp; leisure</option><option>Health &amp; insurance</option><option>Debt repayments</option><option>Other</option></select></label>
+<label>Who covers it?<select name="owner"><option value="shared">Shared</option><option value="first">Person 1</option><option value="second">Person 2</option></select></label>
+<label>Planned (£)<input name="planned" type="number" min="0" max="100000000" step=".01" required></label>
+<label>Actual (£)<input name="actual" type="number" min="0" max="100000000" step=".01" placeholder="Blank until known"></label>
+<label>Lower-cost target (£)<input name="target" type="number" min="0" max="100000000" step=".01" placeholder="Optional"></label>
+</div><p><button class="primary" id="save-item">Add outgoing</button> <button type="button" id="cancel" hidden>Cancel edit</button></p></form>
+<div class="scroll"><table><thead><tr><th>Item</th><th>Category</th><th>Cost allocation</th><th>Planned</th><th>Actual</th><th>Actions</th></tr></thead><tbody id="outgoings"></tbody></table></div>
+</section>
+<section class="panel"><h2>Where you could save</h2><div id="savings"></div></section>
+<section class="panel"><h2>Budget backup</h2><p>This budget saves in this browser. Export a backup to keep a copy or transfer it to another device. Import replaces the budget on that device. Changes do not sync between devices.</p>
+<div class="actions"><button id="export">Export budget</button><button id="import">Import budget</button><input id="file" type="file" accept=".json,application/json" aria-label="Budget backup" hidden></div></section>
+</main>
+<script>
+'use strict';
+const key = 'household-budget-v1';
+const defaults = {first:'Person 1',second:'Person 2',income1:0,income2:0,goal:0,split:'equal',percent:50};
+const empty = () => ({settings:{...defaults},entries:[]});
+const byId = id => document.getElementById(id);
+const month = byId('month');
+const settingsForm = byId('settings');
+const entryForm = byId('entry');
+const pounds = new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'});
+const money = pence => pounds.format(pence / 100);
+const amount = value => Math.round(Number(value) * 100);
+const optional = value => value === '' ? null : amount(value);
+const now = new Date();
+month.value = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+let data = {version:1,months:{}};
+let editing = null;
+const status = message => { byId('status').textContent = message; };
+const isMoney = value => Number.isSafeInteger(value) && value >= 0 && value <= 10000000000;
+const isText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+const choices = select => Array.from(select.options, option => option.value);
+function validate(backup) {
+  if (backup?.version !== 1 || !backup.months || typeof backup.months !== 'object' || Array.isArray(backup.months)) return false;
+  return Object.entries(backup.months).every(([date, record]) => {
+    const setup = record?.settings;
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(date) && setup &&
+      ['first','second'].every(name => isText(setup[name],60)) &&
+      ['income1','income2','goal'].every(name => isMoney(setup[name])) &&
+      choices(settingsForm.elements.split).includes(setup.split) &&
+      Number.isFinite(setup.percent) && setup.percent >= 0 && setup.percent <= 100 &&
+      Array.isArray(record.entries) && record.entries.every(entry =>
+        entry && isText(entry.item,100) && choices(entryForm.elements.category).includes(entry.category) &&
+        choices(entryForm.elements.owner).includes(entry.owner) && isMoney(entry.planned) &&
+        [entry.actual,entry.target].every(value => value === null || isMoney(value)));
+  });
+}
+try {
+  const stored = localStorage.getItem(key);
+  if (stored) {
+    const parsed = JSON.parse(stored);
+    if (!validate(parsed)) throw Error('Invalid data');
+    data = parsed;
+  }
+} catch {
+  status('The saved budget could not be loaded. Import a backup if you have one.');
+}
+const current = () => data.months[month.value] ?? empty();
+function persist(next) {
+  try { localStorage.setItem(key, JSON.stringify(next)); }
+  catch { status('Changes could not be saved. Check that browser storage is available.'); return false; }
+  data = next;
+  return true;
+}
+function save(record) {
+  return persist({...data,months:{...data.months,[month.value]:record}});
+}
+function element(tag, content, className) {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+function switchEditor(index = null) {
+  editing = index;
+  entryForm.reset();
+  if (index !== null) {
+    Object.entries(current().entries[index]).filter(([name]) => ['item','category','owner','planned','actual','target'].includes(name)).forEach(([name,value]) => {
+      const field = entryForm.elements[name];
+      field.value = typeof value === 'number' ? value / 100 : value ?? '';
+    });
+    entryForm.elements.item.focus();
+  }
+  byId('entry-heading').textContent = index === null ? 'Add an outgoing' : 'Edit outgoing';
+  byId('save-item').textContent = index === null ? 'Add outgoing' : 'Save outgoing';
+  byId('cancel').hidden = index === null;
+}
+function previousMonth() {
+  const [year, number] = month.value.split('-').map(Number);
+  return number === 1 ? String(year-1).padStart(4,'0') + '-12' : String(year).padStart(4,'0') + '-' + String(number-1).padStart(2,'0');
+}
+function loadMonth() {
+  const {settings} = current();
+  Object.entries(settings).filter(([name]) => Object.hasOwn(defaults,name)).forEach(([name,value]) => {
+    settingsForm.elements[name].value = ['income1','income2','goal'].includes(name) ? value / 100 : value;
+  });
+  byId('custom').hidden = settings.split !== 'custom';
+  switchEditor();
+  render();
+}
+function chartBar(label,value,maximum,actual = false) {
+  const row = element('div','','chart-row');
+  const caption = element('div','','chart-label');
+  caption.append(element('span',label),element('strong',money(value),'money'));
+  const track = element('div','','chart-track');
+  track.setAttribute('aria-hidden','true');
+  const bar = element('div','',actual ? 'chart-bar actual' : 'chart-bar');
+  bar.style.width = (maximum ? value / maximum * 100 : 0) + '%';
+  track.append(bar);
+  row.append(caption,track);
+  return row;
+}
+function renderHistory() {
+  const chart = byId('history-chart');
+  const [year,number] = month.value.split('-').map(Number);
+  const range = Number(byId('range').value);
+  const end = year * 12 + number - 1;
+  const formatter = new Intl.DateTimeFormat('en-GB',{month:'short',year:'numeric'});
+  const history = Object.entries(data.months).sort(([left],[right]) => left.localeCompare(right)).flatMap(([date,record]) => {
+    const [y,m] = date.split('-').map(Number);
+    const offset = end - (y * 12 + m - 1);
+    if (offset < 0 || offset >= range || !record.entries.length) return [];
+    const planned = record.entries.reduce((sum,entry) => sum + entry.planned,0);
+    const recorded = record.entries.filter(entry => entry.actual !== null);
+    const actual = recorded.reduce((sum,entry) => sum + entry.actual,0);
+    return [{label:formatter.format(new Date(y,m-1,1)),planned,actual,count:recorded.length,total:record.entries.length}];
+  });
+  chart.replaceChildren();
+  if (!history.length) {
+    chart.append(element('p','Add outgoings to see your monthly spending history.','muted'));
+    return;
+  }
+  const maximum = Math.max(...history.flatMap(record => [record.planned,record.actual]));
+  history.forEach(({label,planned,actual,count,total}) => {
+    chart.append(element('h4',label),chartBar('Planned',planned,maximum));
+    if (count) chart.append(chartBar('Recorded (' + count + '/' + total + ' items)',actual,maximum,true));
+    else chart.append(element('p','Actuals pending','muted'));
+  });
+}
+function render() {
+  const {settings, entries} = current();
+  const income = settings.income1 + settings.income2;
+  const share = settings.split === 'custom' ? settings.percent/100 :
+    settings.split === 'income' && income ? settings.income1/income : .5;
+  const planned = entries.reduce((total,entry) => total + entry.planned,0);
+  const projected = entries.reduce((total,entry) => total + (entry.actual ?? entry.planned),0);
+  const actual = entries.reduce((total,entry) => total + (entry.actual ?? 0),0);
+  const unlogged = entries.filter(entry => entry.actual === null).length;
+  const metrics = [['Take-home pay',income],['Planned outgoings',planned],['Actual recorded',actual],
+    ['Forecast after savings goal',income-projected-settings.goal]];
+  byId('metrics').replaceChildren(...metrics.map(([title,value]) => {
+    const card = element('div','','metric');
+    card.append(element('span',title),element('strong',money(value)));
+    return card;
+  }));
+  const shared = entries.filter(entry => entry.owner === 'shared').reduce((total, entry) => total + (entry.actual ?? entry.planned),0);
+  const firstShare = Math.round(shared * share);
+  byId('contributions').replaceChildren(
+    element('p',settings.first + ' ' + money(firstShare) + ' · ' + settings.second + ' ' + money(shared-firstShare)),
+    element('p','The forecast uses actuals where entered and planned costs for the remaining ' + unlogged + ' item(s).' +
+      (settings.split === 'income' && income === 0 ? ' The split defaults to 50/50 until take-home pay is entered.' : ''),'muted'));
+  const tbody = byId('outgoings');
+  tbody.replaceChildren();
+  const names = {shared:'Shared',first:settings.first,second:settings.second};
+  ['first','second'].forEach(name => { entryForm.elements.owner.querySelector('[value="'+name+'"]').textContent = names[name]; });
+  const categoryTotals = new Map();
+  entries.forEach((entry,index) => {
+    const row = document.createElement('tr');
+    [entry.item,entry.category,names[entry.owner],money(entry.planned),
+      entry.actual === null ? 'Pending' : money(entry.actual)].forEach(value => row.append(element('td',value)));
+    const actions = document.createElement('td');
+    const edit = element('button','Edit');
+    edit.onclick = () => switchEditor(index);
+    const remove = element('button','Remove');
+    remove.onclick = () => {
+      if (!confirm('Remove ' + entry.item + ' from this month?')) return;
+      if (save({settings,entries:entries.filter((_, position) => position !== index)})) {
+        switchEditor();
+        render();
+        status('Outgoing removed.');
+      }
+    };
+    actions.append(edit,remove);
+    row.append(actions);
+    tbody.append(row);
+    categoryTotals.set(entry.category,(categoryTotals.get(entry.category) ?? 0) + (entry.actual ?? entry.planned));
+  });
+  if (!entries.length) {
+    const row = document.createElement('tr');
+    const cell = element('td','No outgoings entered.');
+    cell.colSpan = 6;
+    row.append(cell);
+    tbody.append(row);
+  }
+  const cuts = entries.map(entry => ({item:entry.item, saving:entry.target === null ? 0 : (entry.actual ?? entry.planned)-entry.target}))
+    .filter(entry => entry.saving > 0).sort((a,b) => b.saving-a.saving);
+  const savings = byId('savings');
+  savings.replaceChildren(element('p',cuts.length ? 'Potential savings this month ' + money(cuts.reduce((total,entry) => total+entry.saving,0)) :
+    'Enter a lower-cost target on any outgoing to estimate what you could save.'));
+  if (cuts.length) {
+    const list = document.createElement('ul');
+    cuts.forEach(entry => list.append(element('li',entry.item + ' · ' + money(entry.saving))));
+    savings.append(list);
+  }
+  const overBudget = entries.filter(entry => entry.actual !== null && entry.actual > entry.planned)
+    .sort((a,b) => (b.actual-b.planned)-(a.actual-a.planned));
+  if (overBudget.length) {
+    const list = document.createElement('ul');
+    overBudget.forEach(entry => list.append(element('li',entry.item + ' · ' + money(entry.actual-entry.planned) + ' over plan')));
+    savings.append(element('h3','Outgoings to review'),list);
+  }
+  const categories = [...categoryTotals].sort((a,b) => b[1]-a[1]);
+  const chart = byId('category-chart');
+  chart.replaceChildren(element('p',categories.length ?
+    'Forecast uses actuals where available.' : 'Add outgoings to see where your money goes.','muted'));
+  categories.forEach(([category,total]) => chart.append(chartBar(category,total,categories[0][1])));
+  renderHistory();
+  byId('copy').disabled = Object.hasOwn(data.months,month.value) || !Object.hasOwn(data.months,previousMonth());
+}
+settingsForm.elements.split.onchange = event => { byId('custom').hidden = event.target.value !== 'custom'; };
+settingsForm.onsubmit = event => {
+  event.preventDefault();
+  const fields = new FormData(settingsForm);
+  const setup = {
+    first:fields.get('first').trim(),second:fields.get('second').trim(),
+    income1:amount(fields.get('income1')),income2:amount(fields.get('income2')),
+    goal:amount(fields.get('goal')),split:fields.get('split'),percent:Number(fields.get('percent'))
+  };
+  if (!setup.first || !setup.second) { status('Enter a name for each person.'); return; }
+  if (save({...current(),settings:setup})) { render(); status('Monthly setup saved.'); }
+};
+entryForm.onsubmit = event => {
+  event.preventDefault();
+  const fields = new FormData(entryForm);
+  const item = fields.get('item').trim();
+  if (!item) { status('Enter a name for the outgoing.'); return; }
+  const entry = {item,category:fields.get('category'),owner:fields.get('owner'),
+    planned:amount(fields.get('planned')),actual:optional(fields.get('actual')),target:optional(fields.get('target'))};
+  const entries = [...current().entries];
+  if (editing === null) entries.push(entry);
+  else entries[editing] = entry;
+  if (save({...current(),entries})) { switchEditor(); render(); status('Outgoing saved.'); }
+};
+byId('range').onchange = renderHistory;
+byId('cancel').onclick = () => switchEditor();
+byId('copy').onclick = () => {
+  const previous = data.months[previousMonth()];
+  if (previous && !data.months[month.value] && save({settings:{...previous.settings},
+    entries:previous.entries.map(entry => ({...entry,actual:null}))})) {
+    loadMonth();
+    status('Previous plan copied. Actual amounts are ready to enter.');
+  }
+};
+month.onchange = () => {
+  if (!month.value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value)) { month.value = month.dataset.last; return; }
+  month.dataset.last = month.value;
+  status('');
+  loadMonth();
+};
+byId('export').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link = element('a','');
+  link.href = url;
+  link.download = 'household-budget-backup.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+byId('import').onclick = () => byId('file').click();
+byId('file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  let parsed;
+  try { parsed = JSON.parse(await file.text()); }
+  catch { status('Could not read this budget backup.'); return; }
+  if (!validate(parsed)) { status('This file is not a valid Household Budget backup.'); return; }
+  if (confirm('Replace all months in this browser with the imported backup?') && persist(parsed)) {
+    loadMonth();
+    status('Budget backup imported.');
+  }
+};
+window.addEventListener('storage', event => {
+  if (event.key !== key) return;
+  try {
+    const updated = event.newValue ? JSON.parse(event.newValue) : {version:1,months:{}};
+    if (!validate(updated)) return;
+    data = updated;
+    loadMonth();
+    status('Budget updated from another tab.');
+  } catch { status('Could not load the update from another tab.'); }
+});
+month.dataset.last = month.value;
+loadMonth();
+</script>
+</body>
+</html>
